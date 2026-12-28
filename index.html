@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A.T.H.O.M</title>
+<style>
+:root{--negro:#070203;--texto:#fff2f2;--rojo:#ff2a3f;--vino:#6b0410}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;color:var(--texto);font:16px/1.5 "Segoe UI",sans-serif;background:var(--negro)}
+body::before{content:"";position:fixed;inset:auto -20% -40%;height:85%;z-index:-1;filter:blur(60px);background:radial-gradient(ellipse,var(--rojo),var(--vino) 35%,transparent 70%);animation:respirar 6s ease-in-out infinite alternate}
+header,main,form{width:100%;max-width:640px;margin:0 auto;padding:10px 18px}
+header{text-align:center;padding-top:18px}
+#reloj{display:block;font-size:clamp(3.5rem,18vw,6rem);font-weight:200;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 30px var(--rojo),0 0 70px var(--rojo)}
+h1{margin:0;font-size:.9rem;letter-spacing:.8em;padding-left:.8em;color:var(--rojo)}
+header p{margin:0;opacity:.7;font-size:.85rem}
+.nucleo{height:70px;display:flex;align-items:center;justify-content:center;gap:6px}
+.nucleo i{width:6px;height:10px;border-radius:6px;background:var(--rojo);box-shadow:0 0 14px var(--rojo);animation:latir 1.2s ease-in-out infinite alternate}
+.nucleo i:nth-child(even){animation-delay:.4s}
+.nucleo i:nth-child(3){animation-delay:.2s}
+.hablando .nucleo i{animation-duration:.3s}
+@keyframes latir{to{height:56px}}
+@keyframes respirar{to{transform:scale(1.2);opacity:.6}}
+main{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:10px;mask-image:linear-gradient(transparent,#000 30px)}
+main p{margin:0;align-self:center;text-align:center;max-width:90%;padding:8px 18px;border-radius:999px;background:#ffffff10;backdrop-filter:blur(12px);overflow-wrap:anywhere}
+main p:first-child{margin-top:auto}
+main p.yo{background:#ff2a3f44}
+form{display:flex;gap:8px;padding-bottom:18px}
+input,button{font:inherit;color:var(--texto);border:0;border-bottom:2px solid var(--rojo);background:#0000;padding:12px 8px}
+input{flex:1;min-width:0}
+button{font-weight:bold;letter-spacing:.2em}
+a{color:#ff9aa3}
+:focus-visible{outline:2px solid var(--texto)}
+@media (prefers-reduced-motion:reduce){body::before,.nucleo i{animation:none}.nucleo i{height:32px}}
+.nucleo{position:relative;width:150px;height:150px;margin:18px auto 14px}
+.nucleo i{animation-name:latir}
+.nucleo::before,.nucleo::after{content:"";position:absolute;border-radius:50%;border:3px solid transparent;pointer-events:none}
+.nucleo::before{inset:0;border-top-color:var(--rojo);border-bottom-color:var(--rojo);box-shadow:0 0 22px #ff2a3f66,inset 0 0 22px #ff2a3f66;animation:girar 6s linear infinite}
+.nucleo::after{inset:-12px;border:2px dashed #ff2a3f99;animation:girar 18s linear infinite reverse}
+@keyframes girar{to{transform:rotate(360deg)}}
+@media (max-height:600px){.nucleo{transform:scale(.7);margin-block:-10px}}
+@media (prefers-reduced-motion:reduce){.nucleo::before,.nucleo::after{animation:none}}
+.puntos{display:inline-flex;gap:5px;padding:4px 0}
+.puntos b{width:8px;height:8px;border-radius:50%;background:var(--rojo);animation:saltar .9s ease-in-out infinite}
+.puntos b:nth-child(2){animation-delay:.15s}.puntos b:nth-child(3){animation-delay:.3s}
+@keyframes saltar{30%{transform:translateY(-7px)}60%{transform:none}}
+@media (prefers-reduced-motion:reduce){.puntos b{animation:none}}
+#abrir{position:fixed;top:12px;left:12px;z-index:3;padding:6px 12px;letter-spacing:0;border:1px solid var(--rojo);border-radius:10px;background:var(--negro)}
+aside{position:fixed;inset:0 auto 0 0;z-index:2;width:min(280px,82vw);padding:60px 12px 12px;display:flex;flex-direction:column;gap:8px;overflow-y:auto;background:#12040699;backdrop-filter:blur(20px);border-right:1px solid var(--rojo);box-shadow:0 0 40px #ff2a3f55}
+aside[hidden]{display:none}
+aside button{flex:none;text-align:left;letter-spacing:0;font-weight:400;border:0;border-radius:10px;padding:10px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#ffffff10}
+aside button.actual{background:#ff2a3f55}
+#abrir{top:8px;left:8px;width:36px;height:36px;padding:0}
+aside{inset:auto;left:8px;top:calc(30px + clamp(3.5rem,18vw,6rem));width:200px;max-height:45vh;padding:8px;gap:6px;border:1px solid var(--rojo);border-radius:14px}
+aside button{font-size:.8rem;padding:7px 10px}
+.fila{display:flex;gap:4px;flex:none}
+.fila button:first-child{flex:1;min-width:0}
+aside .fila .borrar{color:var(--rojo);text-align:center;min-width:32px}
+</style>
+</head>
+<body>
+<button type="button" id="abrir" aria-expanded="false" aria-label="Chats">☰</button>
+<aside id="panel" hidden></aside>
+<header>
+  <time id="reloj"></time>
+  <h1>A.T.H.O.M</h1>
+  <div class="nucleo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <p>Tranquilo, yo me encargo.</p>
+</header>
+<main id="chat" aria-live="polite"></main>
+<form id="form">
+  <input id="orden" aria-label="Tu orden" placeholder="hey athom" autocomplete="off">
+  <button>Enviar</button>
+</form>
+<script>
+const chat = document.getElementById('chat');
+const sitios = {youtube: ['YouTube', 'https://www.youtube.com'], spotify: ['Spotify', 'https://open.spotify.com']};
+
+function mostrar(texto, clase) {
+  const p = document.createElement('p');
+  p.textContent = texto;
+  if (clase) p.className = clase;
+  chat.appendChild(p);
+  chat.scrollTop = chat.scrollHeight;
+  return p;
+}
+
+let chats = [];
+try { chats = JSON.parse(localStorage.getItem('athom-chats')) || []; } catch {}
+let actual = chats[0];
+const panel = document.getElementById('panel');
+const abrir = document.getElementById('abrir');
+
+function guardar(c, texto, yo) {
+  c.msgs.push({texto, yo});
+  try { localStorage.setItem('athom-chats', JSON.stringify(chats)); } catch {}
+  lista();
+}
+
+function nueva() {
+  if (!actual || actual.msgs.length) {
+    actual = {msgs: []};
+    chats.unshift(actual);
+  }
+  pintar();
+}
+
+function pintar() {
+  chat.textContent = '';
+  if (!actual.msgs.length) mostrar('Aquí A.T.H.O.M. ¿Qué hacemos hoy?');
+  actual.msgs.forEach(m => mostrar(m.texto, m.yo ? 'yo' : ''));
+  lista();
+}
+
+function boton(texto, accion) {
+  const b = Object.assign(document.createElement('button'), {type: 'button', textContent: texto});
+  b.onclick = () => { accion(); ver(false); };
+  panel.appendChild(b);
+  return b;
+}
+
+function lista() {
+  panel.textContent = '';
+  boton('+ Nueva conversación', nueva);
+  chats.filter(c => c.msgs.length).forEach(c => {
+    const b = boton(c.msgs[0].texto, () => { actual = c; pintar(); });
+    if (c === actual) b.className = 'actual';
+    const x = Object.assign(document.createElement('button'), {type: 'button', className: 'borrar', textContent: '✕'});
+    x.setAttribute('aria-label', 'Borrar conversación');
+    x.onclick = () => {
+      if (x.textContent === '✕') { x.textContent = '¿Borrar?'; return; }
+      borrar(c);
+    };
+    const fila = document.createElement('div');
+    fila.className = 'fila';
+    fila.append(b, x);
+    panel.appendChild(fila);
+  });
+}
+
+function borrar(c) {
+  chats = chats.filter(otro => otro !== c);
+  try { localStorage.setItem('athom-chats', JSON.stringify(chats)); } catch {}
+  if (c !== actual) return lista();
+  actual = chats[0];
+  if (actual) pintar(); else nueva();
+}
+
+function ver(si) {
+  panel.hidden = !si;
+  abrir.setAttribute('aria-expanded', si);
+}
+abrir.onclick = () => ver(panel.hidden);
+
+function escribiendo() {
+  const p = mostrar('');
+  p.setAttribute('aria-label', 'Escribiendo');
+  p.innerHTML = '<span class="puntos"><b></b><b></b><b></b></span>';
+  return p;
+}
+
+function decir(texto, c = actual) {
+  const p = escribiendo();
+  if (c !== actual) p.remove();
+  guardar(c, texto, false);
+  setTimeout(() => {
+    p.removeAttribute('aria-label');
+    p.querySelector('.puntos').remove();
+    p.prepend(texto);
+    chat.scrollTop = chat.scrollHeight;
+    if (c === actual) hablar(texto);
+  }, 900);
+  return p;
+}
+
+function hablar(texto) {
+  if (!('speechSynthesis' in window)) return;
+  const voz = new SpeechSynthesisUtterance(texto.replace(/A\.T\.H\.O\.M/gi, 'Átom'));
+  voz.lang = 'es-MX';
+  voz.onstart = () => document.body.classList.add('hablando');
+  voz.onend = voz.onerror = () => document.body.classList.remove('hablando');
+  speechSynthesis.speak(voz);
+}
+
+async function investigar(tema) {
+  const c = actual;
+  const aviso = escribiendo();
+  try {
+    const url = 'https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=extracts&exintro&explaintext&exsentences=2&gsrsearch=' + encodeURIComponent(tema);
+    const datos = await (await fetch(url)).json();
+    aviso.remove();
+    if (!datos.query) return decir('Busqué hasta debajo del ring y no encontré nada de ' + tema + '.', c);
+    const pagina = Object.values(datos.query.pages)[0];
+    decir('Lo tengo, y sin despeinarme. Según Wikipedia (' + pagina.title + '): ' + pagina.extract, c);
+  } catch {
+    aviso.remove();
+    decir('No pude conectarme. Revisa tu internet, yo aquí espero.', c);
+  }
+}
+
+let activo = false;
+
+function atender(orden) {
+  mostrar(orden, 'yo');
+  guardar(actual, orden, true);
+  let limpio = orden.toLowerCase().trim();
+  const llamada = /^(?:hey|ey)[\s,]+(?:a\.?t\.?h\.?o\.?m\.?|[aá]tom)(?![a-zñáéíóú])[\s,.:!]*/;
+  if (llamada.test(limpio)) {
+    activo = true;
+    limpio = limpio.replace(llamada, '');
+    if (!limpio) return decir('Aquí A.T.H.O.M, despierto y sin bostezar. ¿Qué hacemos?');
+  } else if (!activo) return mostrar('Estoy en mi esquina descansando. Escribe “hey athom” para activarme.');
+  const tema = limpio.replace(/[¿?¡!]/g, '').match(/^\s*(?:(?:investiga|busca)(?: (?:sobre|acerca de))?|(?:qué|que|quién|quien) (?:es|son|fue)|información (?:de|sobre)|informacion (?:de|sobre)) (.+)/);
+  if (tema) return investigar(tema[1].trim());
+  const clave = Object.keys(sitios).find(n => limpio.includes(n));
+  if (clave) {
+    const [nombre, url] = sitios[clave];
+    if (window.open(url, '_blank')) return decir('Abriendo ' + nombre + '. Yo pongo los clics, tú el buen gusto.');
+    const p = decir('El navegador se puso sus moños. Toca el enlace: ');
+    p.appendChild(Object.assign(document.createElement('a'), {href: url, target: '_blank', textContent: nombre}));
+  } else if (limpio.includes('hola')) decir('Aquí A.T.H.O.M. Con calma, que ya desperté.');
+  else decir('Esa todavía no me la sé. Sin prisa, la aprendo.');
+}
+
+document.getElementById('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const campo = document.getElementById('orden');
+  const texto = campo.value.trim();
+  campo.value = '';
+  if (texto) atender(texto);
+});
+if (actual) pintar(); else nueva();
+const reloj = document.getElementById('reloj');
+const marcar = () => reloj.textContent = new Date().toLocaleTimeString('en-US', {hour: '2-digit', minute: '2-digit'});
+marcar();
+setInterval(marcar, 1000);
+</script>
+</body>
+</html>
