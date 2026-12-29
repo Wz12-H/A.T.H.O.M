@@ -56,6 +56,8 @@ aside button{font-size:.8rem;padding:7px 10px}
 .fila{display:flex;gap:4px;flex:none}
 .fila button:first-child{flex:1;min-width:0}
 aside .fila .borrar{color:var(--rojo);text-align:center;min-width:32px}
+header{padding-top:52px}
+aside{top:52px}
 </style>
 </head>
 <body>
@@ -200,6 +202,20 @@ async function investigar(tema) {
 
 let activo = false;
 
+function calcular(texto) {
+  const cuenta = texto.replace(/[¿?=]/g, '')
+    .replace(/^\s*(?:(?:cu[aá]nto (?:es|son)|calcula) )?/, '')
+    .replace(/\bm[aá]s\b/g, '+').replace(/\bmenos\b/g, '-')
+    .replace(/\b(?:por|x)\b|(?<=\d)\s*x\s*(?=\d)|×/g, '*')
+    .replace(/\b(?:entre|dividido)\b|÷/g, '/').trim();
+  // Solo números y operadores, así es seguro calcularlo
+  if (!/^[\d\s.+\-*\/()]+$/.test(cuenta) || !/\d\s*\)?\s*[+\-*\/]/.test(cuenta)) return null;
+  try {
+    const total = Function('return (' + cuenta + ')')();
+    return Number.isFinite(total) ? String(Math.round(total * 1e8) / 1e8) : 'un problema, porque entre cero no se puede';
+  } catch { return null; }
+}
+
 function atender(orden) {
   mostrar(orden, 'yo');
   guardar(actual, orden, true);
@@ -210,6 +226,8 @@ function atender(orden) {
     limpio = limpio.replace(llamada, '');
     if (!limpio) return decir('Aquí A.T.H.O.M, despierto y sin bostezar. ¿Qué hacemos?');
   } else if (!activo) return mostrar('Estoy en mi esquina descansando. Escribe “hey athom” para activarme.');
+  const total = calcular(limpio);
+  if (total !== null) return decir('Da ' + total + '. Y sin usar los dedos.');
   const tema = limpio.replace(/[¿?¡!]/g, '').match(/^\s*(?:(?:investiga|busca)(?: (?:sobre|acerca de))?|(?:qué|que|quién|quien) (?:es|son|fue)|información (?:de|sobre)|informacion (?:de|sobre)) (.+)/);
   if (tema) return investigar(tema[1].trim());
   const clave = Object.keys(sitios).find(n => limpio.includes(n));
@@ -219,7 +237,7 @@ function atender(orden) {
     const p = decir('El navegador se puso sus moños. Toca el enlace: ');
     p.appendChild(Object.assign(document.createElement('a'), {href: url, target: '_blank', textContent: nombre}));
   } else if (limpio.includes('hola')) decir('Aquí A.T.H.O.M. Con calma, que ya desperté.');
-  else decir('Esa todavía no me la sé. Sin prisa, la aprendo.');
+  else decir('Esa todavía no me la sé. Prueba con: abre youtube, abre spotify, investiga robots o cuánto es 8 por 7.');
 }
 
 document.getElementById('form').addEventListener('submit', e => {
