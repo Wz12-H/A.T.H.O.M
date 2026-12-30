@@ -102,7 +102,6 @@ main p.confotos{border-radius:18px;width:90%}
   <input id="orden" aria-label="Tu orden" placeholder="hey athom" autocomplete="off">
   <button>Enviar</button>
 </form>
-<script src="https://js.puter.com/v2/" async></script>
 <script>
 const chat = document.getElementById('chat');
 const sitios = {youtube: ['YouTube', 'https://www.youtube.com'], spotify: ['Spotify', 'https://open.spotify.com']};
@@ -332,33 +331,49 @@ function ponerFotos(p, fotos) {
     const img = Object.assign(document.createElement('img'), {src: f.src, alt: f.alt});
     img.onload = () => chat.scrollTop = chat.scrollHeight;
     img.onerror = () => a.textContent = 'No cargó la imagen. Toca para intentar abrirla.';
-    if (f.enlace.startsWith('data:')) a.download = 'athom.png';
+    if (f.enlace.startsWith('blob:')) a.download = 'athom.jpg';
     a.appendChild(img);
     caja.appendChild(a);
   });
   p.appendChild(caja);
 }
 
+function probarImagen(url) {
+  return new Promise((ok, mal) => {
+    const img = new Image();
+    const reloj = setTimeout(() => mal(new Error('Pollinations tardó demasiado')), 60000);
+    img.onload = () => { clearTimeout(reloj); ok(url); };
+    img.onerror = () => { clearTimeout(reloj); mal(new Error('Pollinations no respondió')); };
+    img.src = url;
+  });
+}
+
 async function generarImagen(tema) {
   const c = actual;
   const aviso = escribiendo();
-  let src;
+  const listo = url => {
+    aviso.remove();
+    const p = decir('Obra lista: ' + tema + '. Tócala para verla y guardarla.', c);
+    if (c === actual) ponerFotos(p, [{src: url, enlace: url, alt: tema}]);
+  };
   try {
-    if (location.protocol !== 'https:') throw new Error('abre mi página de GitHub, desde un archivo no puedo dibujar');
-    if (!window.puter) throw new Error('Puter no cargó; recarga la página o apaga el bloqueador de anuncios');
-    const img = await puter.ai.txt2img({prompt: tema, model: 'black-forest-labs/flux-schnell'});
-    src = img.src;
+    return listo(await probarImagen('https://image.pollinations.ai/prompt/' + encodeURIComponent(tema) +
+      '?width=768&height=768&safe=true&seed=' + Math.floor(Math.random() * 1e6)));
+  } catch {}
+  try {
+    // Respaldo: OVHcloud, sin registro, máximo 2 imágenes por minuto
+    const r = await fetch('https://stable-diffusion-xl.endpoints.kepler.ai.cloud.ovh.net/api/text2image', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', accept: 'application/octet-stream'},
+      body: JSON.stringify({prompt: tema, negative_prompt: 'nsfw, nude, gore, ugly, blurry'}),
+      signal: AbortSignal.timeout(90000)
+    });
+    if (!r.ok) throw new Error('error ' + r.status);
+    listo(URL.createObjectURL(await r.blob()));
   } catch (e) {
     aviso.remove();
-    const motivo = e?.error?.message || e?.message || e?.msg || 'se cerró la ventana o el navegador la bloqueó';
-    return decir('No pude dibujar eso. Motivo: ' + motivo + '.', c);
+    decir('No pude dibujar eso: fallaron Pollinations y el respaldo (' + e.message + ').', c);
   }
-  aviso.remove();
-  const foto = {src, enlace: src, alt: tema};
-  // Las imágenes muy pesadas no se guardan para no llenar la memoria del navegador
-  if (!src.startsWith('data:')) return decir('Obra de arte lista: ' + tema + '.', c, [foto]);
-  const p = decir('Obra de arte lista: ' + tema + '. Tócala para descargarla, porque no se queda en el historial.', c);
-  if (c === actual) ponerFotos(p, [foto]);
 }
 
 async function buscarImagenes(tema) {
