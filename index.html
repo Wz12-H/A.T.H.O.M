@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A.T.H.O.M</title>
+<link rel="icon" type="image/png" href="logo-athom.png">
+<link rel="apple-touch-icon" href="logo-athom.png">
 <style>
 :root{--negro:#070203;--texto:#fff2f2;--rojo:#ff2a3f;--vino:#6b0410}
 *{box-sizing:border-box}
@@ -58,9 +60,35 @@ aside button{font-size:.8rem;padding:7px 10px}
 aside .fila .borrar{color:var(--rojo);text-align:center;min-width:32px}
 header{padding-top:52px}
 aside{top:52px}
+:root{color-scheme:dark}
+#estado{position:fixed;inset:0;z-index:5;overflow-y:auto;padding:24px 18px;background:#070203f2;text-align:center}
+#estado[hidden]{display:none}
+#estado>*{max-width:420px;margin-inline:auto}
+#estado h2{font-size:1rem;letter-spacing:.3em;color:var(--rojo)}
+.radar{width:150px;height:150px;border-radius:50%;border:2px solid var(--rojo);box-shadow:0 0 30px var(--rojo);background:conic-gradient(transparent 60%,#ff2a3fcc),repeating-radial-gradient(transparent 0 22px,#ff2a3f55 23px 24px);animation:girar 1.2s linear infinite}
+.listo .radar{animation-duration:8s}
+.barra{height:6px;margin-block:18px;background:#ffffff18}
+.barra i{display:block;height:100%;background:var(--rojo);box-shadow:0 0 12px var(--rojo);animation:cargar 2.8s ease-in-out forwards}
+.dato{display:flex;justify-content:space-between;gap:12px;padding:9px 4px;border-bottom:1px solid #ff2a3f55;text-align:right;animation:entrar .4s both}
+.dato span:first-child{opacity:.7;text-align:left}
+#cerrar{display:block;margin-top:18px;border:1px solid var(--rojo);border-radius:999px;padding:10px 24px}
+@keyframes cargar{from{width:0}to{width:100%}}
+@keyframes entrar{from{opacity:0;transform:translateX(-20px)}}
+@media (prefers-reduced-motion:reduce){.radar,.barra i,.dato{animation:none}}
+main p.confotos{border-radius:18px;width:90%}
+.fotos{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.fotos a{flex:1 1 40%;max-width:360px}
+.fotos img{width:100%;display:block;border-radius:12px;min-height:90px;object-fit:cover}
 </style>
 </head>
 <body>
+<div id="estado" role="dialog" aria-modal="true" aria-label="Estado de sistemas" hidden>
+  <h2 id="titulo"></h2>
+  <div class="radar" aria-hidden="true"></div>
+  <div class="barra" aria-hidden="true"><i></i></div>
+  <div id="datos" aria-live="polite"></div>
+  <button type="button" id="cerrar">Cerrar</button>
+</div>
 <button type="button" id="abrir" aria-expanded="false" aria-label="Chats">☰</button>
 <aside id="panel" hidden></aside>
 <header>
@@ -74,6 +102,7 @@ aside{top:52px}
   <input id="orden" aria-label="Tu orden" placeholder="hey athom" autocomplete="off">
   <button>Enviar</button>
 </form>
+<script src="https://js.puter.com/v2/" async></script>
 <script>
 const chat = document.getElementById('chat');
 const sitios = {youtube: ['YouTube', 'https://www.youtube.com'], spotify: ['Spotify', 'https://open.spotify.com']};
@@ -93,8 +122,8 @@ let actual = chats[0];
 const panel = document.getElementById('panel');
 const abrir = document.getElementById('abrir');
 
-function guardar(c, texto, yo) {
-  c.msgs.push({texto, yo});
+function guardar(c, texto, yo, fotos) {
+  c.msgs.push({texto, yo, fotos});
   try { localStorage.setItem('athom-chats', JSON.stringify(chats)); } catch {}
   lista();
 }
@@ -110,7 +139,7 @@ function nueva() {
 function pintar() {
   chat.textContent = '';
   if (!actual.msgs.length) mostrar('Aquí A.T.H.O.M. ¿Qué hacemos hoy?');
-  actual.msgs.forEach(m => mostrar(m.texto, m.yo ? 'yo' : ''));
+  actual.msgs.forEach(m => ponerFotos(mostrar(m.texto, m.yo ? 'yo' : ''), m.fotos));
   lista();
 }
 
@@ -161,10 +190,11 @@ function escribiendo() {
   return p;
 }
 
-function decir(texto, c = actual) {
+function decir(texto, c = actual, fotos) {
   const p = escribiendo();
   if (c !== actual) p.remove();
-  guardar(c, texto, false);
+  guardar(c, texto, false, fotos);
+  ponerFotos(p, fotos);
   setTimeout(() => {
     p.removeAttribute('aria-label');
     p.querySelector('.puntos').remove();
@@ -193,7 +223,7 @@ async function investigar(tema) {
     aviso.remove();
     if (!datos.query) return decir('Busqué hasta debajo del ring y no encontré nada de ' + tema + '.', c);
     const pagina = Object.values(datos.query.pages)[0];
-    decir('Lo tengo, y sin despeinarme. Según Wikipedia (' + pagina.title + '): ' + pagina.extract, c);
+    decir('Lo tengo, y sin despeinarme. ' + pagina.extract, c);
   } catch {
     aviso.remove();
     decir('No pude conectarme. Revisa tu internet, yo aquí espero.', c);
@@ -203,17 +233,147 @@ async function investigar(tema) {
 let activo = false;
 
 function calcular(texto) {
-  const cuenta = texto.replace(/[¿?=]/g, '')
-    .replace(/^\s*(?:(?:cu[aá]nto (?:es|son)|calcula) )?/, '')
-    .replace(/\bm[aá]s\b/g, '+').replace(/\bmenos\b/g, '-')
-    .replace(/\b(?:por|x)\b|(?<=\d)\s*x\s*(?=\d)|×/g, '*')
-    .replace(/\b(?:entre|dividido)\b|÷/g, '/').trim();
-  // Solo números y operadores, así es seguro calcularlo
-  if (!/^[\d\s.+\-*\/()]+$/.test(cuenta) || !/\d\s*\)?\s*[+\-*\/]/.test(cuenta)) return null;
+  const num = '(\\d+(?:\\.\\d+)?)';
+  const cambios = [
+    ['[¿?!=]|\\.+$', ''],
+    ['(\\d),(\\d)', '$1.$2'],
+    ['^\\s*(?:(?:cuanto|cual) (?:es|son|da) |calcula |resuelve )?(?:(?:el|la) )?', ''],
+    ['raiz (?:cuadrada )?de ' + num, 'Math.sqrt($1)'],
+    ['raiz cubica de ' + num, 'Math.cbrt($1)'],
+    [num + ' ?(?:%|por ?ciento) de ' + num, '($1/100*$2)'],
+    [' al cuadrado', '**2'],
+    [' al cubo', '**3'],
+    ['elevado a(?: la)?|\\^', '**'],
+    ['\\bpi\\b', 'Math.PI'],
+    ['\\bmas\\b', '+'],
+    ['\\bmenos\\b', '-'],
+    ['\\bpor\\b|×|(?<=\\d) ?x ?(?=\\d)', '*'],
+    ['\\b(?:entre|dividido)\\b|÷', '/']
+  ];
+  let cuenta = texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  cambios.forEach(([de, a]) => cuenta = cuenta.replace(new RegExp(de, 'g'), a));
+  cuenta = cuenta.trim();
+  // Solo números, operadores y estas funciones, así es seguro calcularlo
+  const resto = cuenta.replace(/Math\.(sqrt|cbrt|PI)/g, '');
+  if (!/^[\d\s.+\-*\/()]*$/.test(resto) || !/Math|\d\s*\)?\s*[+\-*\/]/.test(cuenta)) return null;
   try {
     const total = Function('return (' + cuenta + ')')();
-    return Number.isFinite(total) ? String(Math.round(total * 1e8) / 1e8) : 'un problema, porque entre cero no se puede';
+    return Number.isFinite(total) ? String(Math.round(total * 1e8) / 1e8) : 'algo que no existe en los números normales';
   } catch { return null; }
+}
+
+const pantalla = document.getElementById('estado');
+document.getElementById('cerrar').onclick = () => pantalla.hidden = true;
+addEventListener('keydown', e => { if (e.key === 'Escape') pantalla.hidden = true; });
+let analisis = 0;
+const esperar = ms => new Promise(r => setTimeout(r, ms));
+
+async function revisarSistemas() {
+  const turno = ++analisis, c = actual;
+  const titulo = document.getElementById('titulo');
+  const datos = document.getElementById('datos');
+  const barra = pantalla.querySelector('.barra i');
+  titulo.textContent = 'ANALIZANDO SISTEMAS...';
+  datos.textContent = '';
+  pantalla.classList.remove('listo');
+  pantalla.hidden = false;
+  barra.style.animation = 'none';
+  barra.offsetWidth; // reinicia la barra
+  barra.style.animation = '';
+
+  let bateria = 'Este navegador no la comparte';
+  try {
+    const b = await navigator.getBattery();
+    bateria = Math.round(b.level * 100) + '%' + (b.charging ? ', cargando' : ', sin cargar');
+  } catch {}
+  const red = navigator.connection || {};
+  const tipos = {wifi: 'Wi-Fi', cellular: 'Datos móviles', ethernet: 'Cable'};
+  let respuesta = 'Sin respuesta';
+  try {
+    const inicio = performance.now();
+    await fetch('https://es.wikipedia.org/w/api.php?action=query&format=json&origin=*', {cache: 'no-store', signal: AbortSignal.timeout(5000)});
+    respuesta = Math.round(performance.now() - inicio) + ' ms';
+  } catch {}
+  await esperar(2800);
+  if (turno !== analisis) return;
+
+  const equipo = /Android/.test(navigator.userAgent) ? 'Android' : /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone o iPad' : /Windows/.test(navigator.userAgent) ? 'Windows' : 'Otro';
+  const filas = [
+    ['Batería', bateria],
+    ['Internet', navigator.onLine ? 'Conectado' : 'Sin conexión'],
+    ['Tipo de red', tipos[red.type] || 'No disponible'],
+    ['Velocidad aprox.', red.downlink ? red.downlink + ' Mbps' : 'No disponible'],
+    ['Respuesta', respuesta],
+    ['Equipo', equipo],
+    ['Núcleos', navigator.hardwareConcurrency || 'No disponible'],
+    ['Pantalla', screen.width + ' x ' + screen.height]
+  ];
+  titulo.textContent = 'ANÁLISIS COMPLETO';
+  pantalla.classList.add('listo');
+  for (const [nombre, valor] of filas) {
+    if (turno !== analisis) return;
+    const fila = document.createElement('div');
+    fila.className = 'dato';
+    fila.append(Object.assign(document.createElement('span'), {textContent: nombre}),
+      Object.assign(document.createElement('span'), {textContent: valor}));
+    datos.appendChild(fila);
+    await esperar(180);
+  }
+  decir('Revisión lista. Batería: ' + bateria.toLowerCase() + '. Internet: ' + (navigator.onLine ? 'conectado.' : 'sin conexión.'), c);
+}
+
+function ponerFotos(p, fotos) {
+  if (!fotos) return;
+  p.classList.add('confotos');
+  const caja = document.createElement('div');
+  caja.className = 'fotos';
+  fotos.forEach(f => {
+    const a = Object.assign(document.createElement('a'), {href: f.enlace, target: '_blank', rel: 'noopener'});
+    const img = Object.assign(document.createElement('img'), {src: f.src, alt: f.alt});
+    img.onload = () => chat.scrollTop = chat.scrollHeight;
+    img.onerror = () => a.textContent = 'No cargó la imagen. Toca para intentar abrirla.';
+    if (f.enlace.startsWith('data:')) a.download = 'athom.png';
+    a.appendChild(img);
+    caja.appendChild(a);
+  });
+  p.appendChild(caja);
+}
+
+async function generarImagen(tema) {
+  const c = actual;
+  const aviso = escribiendo();
+  let src;
+  try {
+    if (location.protocol !== 'https:') throw new Error('abre mi página de GitHub, desde un archivo no puedo dibujar');
+    if (!window.puter) throw new Error('Puter no cargó; recarga la página o apaga el bloqueador de anuncios');
+    const img = await puter.ai.txt2img({prompt: tema, model: 'black-forest-labs/flux-schnell'});
+    src = img.src;
+  } catch (e) {
+    aviso.remove();
+    const motivo = e?.error?.message || e?.message || e?.msg || 'se cerró la ventana o el navegador la bloqueó';
+    return decir('No pude dibujar eso. Motivo: ' + motivo + '.', c);
+  }
+  aviso.remove();
+  const foto = {src, enlace: src, alt: tema};
+  // Las imágenes muy pesadas no se guardan para no llenar la memoria del navegador
+  if (!src.startsWith('data:')) return decir('Obra de arte lista: ' + tema + '.', c, [foto]);
+  const p = decir('Obra de arte lista: ' + tema + '. Tócala para descargarla, porque no se queda en el historial.', c);
+  if (c === actual) ponerFotos(p, [foto]);
+}
+
+async function buscarImagenes(tema) {
+  const c = actual;
+  const aviso = escribiendo();
+  try {
+    const datos = await (await fetch('https://api.openverse.org/v1/images/?page_size=4&q=' + encodeURIComponent(tema))).json();
+    aviso.remove();
+    const fotos = datos.results.map(r => ({src: r.thumbnail, enlace: r.foreign_landing_url, alt: r.title || tema}));
+    if (!fotos.length) return decir('No encontré imágenes de ' + tema + '. Prueba con otra palabra.', c);
+    decir('Mira lo que pesqué de ' + tema + '.', c, fotos);
+  } catch {
+    aviso.remove();
+    decir('No pude traer imágenes. Intenta en un momento.', c);
+  }
 }
 
 function atender(orden) {
@@ -226,6 +386,13 @@ function atender(orden) {
     limpio = limpio.replace(llamada, '');
     if (!limpio) return decir('Aquí A.T.H.O.M, despierto y sin bostezar. ¿Qué hacemos?');
   } else if (!activo) return mostrar('Estoy en mi esquina descansando. Escribe “hey athom” para activarme.');
+  const sinSignos = limpio.replace(/[¿?¡!.]+/g, '').trim();
+  const crear = sinSignos.match(/^(?:(?:genera|crea|haz|hazme|gen[eé]rame|cr[eé]ame)(?:me)? (?:una? )?(?:imagen|foto|dibujo)(?: de)?|dib[uú]ja(?:me)?) (.+)/);
+  if (crear) return generarImagen(crear[1]);
+  const ver = sinSignos.match(/^(?:busca|b[uú]scame|mu[eé]strame|ens[eé][ñn]ame|quiero ver)(?: (?:una?s?))? (?:im[aá]gen(?:es)?|fotos?)(?: (?:de|sobre))? (.+)/);
+  if (ver) return buscarImagenes(ver[1]);
+  const plano = limpio.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!/^(investiga|busca|que es|quien)/.test(plano) && /(estado|diagnostico|reporte|analiza|revisa|como (esta|va|anda)n?).*(sistema|bateria|wi-?fi|internet|equipo)|(mi|mis) (bateria|wi-?fi|sistemas?)/.test(plano)) return revisarSistemas();
   const total = calcular(limpio);
   if (total !== null) return decir('Da ' + total + '. Y sin usar los dedos.');
   const tema = limpio.replace(/[¿?¡!]/g, '').match(/^\s*(?:(?:investiga|busca)(?: (?:sobre|acerca de))?|(?:qué|que|quién|quien) (?:es|son|fue)|información (?:de|sobre)|informacion (?:de|sobre)) (.+)/);
